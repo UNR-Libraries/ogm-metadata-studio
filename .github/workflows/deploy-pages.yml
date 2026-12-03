@@ -22,6 +22,7 @@ jobs:
     env:
       VITE_GOOGLE_CLIENT_ID: ${{ secrets.VITE_GOOGLE_CLIENT_ID }}
       VITE_GOOGLE_ALLOWED_EMAILS: ${{ secrets.VITE_GOOGLE_ALLOWED_EMAILS }}
+      VITE_RESOURCES_PARQUET: resources.unr.parquet
 
     steps:
       - name: Checkout repository
