@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { DashboardResultsList } from "./DashboardResultsList";
 import { Resource } from "../aardvark/model";
+import { AuthContext } from "../auth/AuthContext";
 
 const baseResource: Resource = {
     id: "res-1",
@@ -80,7 +81,7 @@ describe("DashboardResultsList", () => {
         expect(screen.getByText("No description.")).toBeInTheDocument();
         expect(screen.getAllByText("+1 subjects")).toHaveLength(2);
         expect(screen.getAllByText("+1 keywords")).toHaveLength(2);
-        expect(screen.getByText("No Map")).toBeInTheDocument();
+        expect(screen.getByText("No location yet")).toBeInTheDocument();
 
         fireEvent.click(screen.getByRole("button", { name: "Reno Sanborn map" }));
         expect(onSelect).toHaveBeenCalledWith("res-1");
@@ -90,5 +91,50 @@ describe("DashboardResultsList", () => {
 
         fireEvent.click(screen.getAllByTitle("Filter by Subject: Fire insurance")[0]);
         expect(onAddFilter).toHaveBeenCalledWith("dct_subject_sm", "Fire insurance");
+    });
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+    it("shows No Map only for for (located) maps with render failure", () => {
+        render(
+            <DashboardResultsList
+                resources={[{ ...baseResource, dcat_bbox: "ENVELOPE(-120,-119,40,39)" }]}
+                thumbnails={{}}
+                mapUrls={{ "res-1": null }}
+                page={1}
+            />,
+        );
+        expect(screen.getByText("No Map")).toBeInTheDocument();
+        expect(screen.queryByText("No location yet")).not.toBeInTheDocument();
+    });
+
+    it("offers Add envelope on unlocated records only to signed-in editors", () => {
+        const onEdit = vi.fn();
+        const props = { resources: [baseResource], thumbnails: {}, mapUrls: {}, page: 1, onEdit };
+
+        const { unmount } = render(<DashboardResultsList {...props} />);
+        expect(screen.getByText("No location yet")).toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Add envelope" })).not.toBeInTheDocument();
+        unmount();
+
+        render(
+            <AuthContext.Provider value={{ isSignedIn: true } as any}>
+                <DashboardResultsList {...props} />
+            </AuthContext.Provider>,
+        );
+        fireEvent.click(screen.getByRole("button", { name: "Add envelope" }));
+        expect(onEdit).toHaveBeenCalledWith("res-1");
     });
 });

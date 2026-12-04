@@ -1,4 +1,6 @@
-import React from 'react';
+import React, { useContext } from 'react';
+import { AuthContext } from '../auth/AuthContext';
+import { hasLocation } from '../utils/resourceLocation';
 import { Resource } from '../aardvark/model';
 import { displayThumbnailUrl } from '../services/thumbnailUrl';
 import { ResourceThumbnail } from './shared/ResourceThumbnail';
@@ -9,12 +11,14 @@ interface DashboardResultsListProps {
     mapUrls: Record<string, string | null>;
 
     onSelect?: (id: string) => void;
+    onEdit?: (id: string) => void;
     onAddFilter?: (field: string, value: string) => void;
     page: number;
     pageSize?: number;
 }
 
-export const DashboardResultsList: React.FC<DashboardResultsListProps> = ({ resources, thumbnails, mapUrls, onSelect, onAddFilter, page = 1, pageSize = 20 }) => {
+export const DashboardResultsList: React.FC<DashboardResultsListProps> = ({ resources, thumbnails, mapUrls, onSelect, onEdit, onAddFilter, page = 1, pageSize = 20 }) => {
+    const canEdit = Boolean(useContext(AuthContext)?.isSignedIn && onEdit);
     if (resources.length === 0) {
         return (
             <div className="ogm-empty-state max-w-xl p-6 text-[#5a5547] dark:text-[#ffffff]/70">
@@ -65,6 +69,22 @@ export const DashboardResultsList: React.FC<DashboardResultsListProps> = ({ reso
                                         referrerPolicy="no-referrer"
                                         title={`Location map: ${r.dct_title_s}`}
                                     />
+                                ) : !hasLocation(r) ? (
+                                    <div
+                                        className="w-full h-full flex flex-col items-center justify-center gap-2 p-2 text-center border-2 border-dashed border-[#111111]/25 dark:border-[#f6d94d]/30 text-[#5a5547] dark:text-[#ffffff]/60"
+                                        title="This record has no bounding box, geometry or centroid yet."
+                                    >
+                                        <span className="text-xs font-bold">No location yet</span>
+                                        {canEdit && (
+                                            <button
+                                                type="button"
+                                                onClick={() => onEdit?.(r.id)}
+                                                className="text-xs font-bold underline hover:no-underline"
+                                            >
+                                                Add envelope
+                                            </button>
+                                        )}
+                                    </div>
                                 ) : (
                                     <div className="w-full h-full flex items-center justify-center text-xs font-bold text-[#5a5547] dark:text-[#ffffff]/60">
                                         No Map

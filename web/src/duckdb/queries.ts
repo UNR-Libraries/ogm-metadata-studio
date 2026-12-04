@@ -251,6 +251,14 @@ export async function countResources(): Promise<number> {
     }
 }
 
+/**
+ * Virtual "Location" facet produced from an item's bbox/geometry/centroid.
+ * Only return negatives so facet disappears once all items are located.
+ */
+export const LOCATION_FACET_FIELD = "location";
+export const NO_LOCATION_VALUE = "No location yet";
+const LOCATION_STATUS_SQL = `(CASE WHEN coalesce(trim(CAST(dcat_bbox AS VARCHAR)), '') = '' AND coalesce(trim(CAST(locn_geometry AS VARCHAR)), '') = '' AND coalesce(trim(CAST(dcat_centroid AS VARCHAR)), '') = '' THEN '${NO_LOCATION_VALUE}' ELSE 'Located' END)`;
+
 export function compileFacetedWhere(req: FacetedSearchRequest, omitField: string | null = null, emitGlobal: boolean = true): { sql: string } {
     const clauses: string[] = ["1=1"];
 
@@ -267,12 +275,14 @@ export function compileFacetedWhere(req: FacetedSearchRequest, omitField: string
     if (req.filters) {
         for (const [field, condition] of Object.entries(req.filters)) {
             if (field === omitField) continue;
-            const isScalar = SCALAR_FIELDS.includes(field);
+            const isLocation = field === LOCATION_FACET_FIELD;
+            const isScalar = isLocation || SCALAR_FIELDS.includes(field);
+            const column = isLocation ? LOCATION_STATUS_SQL : `"${field}"`;
 
             if (condition.any && Array.isArray(condition.any) && condition.any.length > 0) {
                 const values = condition.any.map((v: string) => `'${String(v).replace(/'/g, "''")}'`).join(",");
                 if (isScalar) {
-                    clauses.push(`"${field}" IN (${values})`);
+                    clauses.push(`${column} IN (${values})`);
                 } else {
                     clauses.push(`EXISTS ( SELECT 1 FROM resources_mv m WHERE m.id = resources.id AND m.field = '${field}' AND m.val IN (${values}) )`);
                 }
@@ -281,7 +291,7 @@ export function compileFacetedWhere(req: FacetedSearchRequest, omitField: string
             if (condition.none && Array.isArray(condition.none) && condition.none.length > 0) {
                 const values = condition.none.map((v: string) => `'${String(v).replace(/'/g, "''")}'`).join(",");
                 if (isScalar) {
-                    clauses.push(`("${field}" IS NULL OR "${field}" NOT IN (${values}))`);
+                    clauses.push(`(${column} IS NULL OR ${column} NOT IN (${values}))`);
                 } else {
                     clauses.push(`NOT EXISTS ( SELECT 1 FROM resources_mv m WHERE m.id = resources.id AND m.field = '${field}' AND m.val IN (${values}) )`);
                 }
@@ -405,7 +415,10 @@ export async function facetedSearch(req: FacetedSearchRequest): Promise<FacetedS
                 const facetLimit = isYear ? 5000 : limit;
                 let fSql = "";
 
-                if (SCALAR_FIELDS.includes(f.field)) {
+                if (f.field === LOCATION_FACET_FIELD) {
+                    const from = useGlobal ? `resources JOIN ${globalHitsTable} gh ON resources.id = gh.id` : "resources";
+                    fSql = `SELECT ${LOCATION_STATUS_SQL} as val, count(*) as c FROM ${from} WHERE ${fWhere} AND ${LOCATION_STATUS_SQL} = '${NO_LOCATION_VALUE}' GROUP BY 1`;
+                } else if (SCALAR_FIELDS.includes(f.field)) {
                     const orderBy = isYear ? 'val ASC' : 'c DESC, val ASC';
                     if (useGlobal) {
                         fSql = `SELECT resources."${f.field}" as val, count(*) as c FROM resources JOIN ${globalHitsTable} gh ON resources.id = gh.id WHERE resources."${f.field}" IS NOT NULL AND resources."${f.field}" != '' AND ${fWhere} GROUP BY resources."${f.field}" ORDER BY ${orderBy} LIMIT ${facetLimit}`;
