@@ -280,8 +280,9 @@ export class StaticMapService {
     private async resolveBBox(): Promise<BBox | null> {
         return this.parseResourceBBox() ||
             this.parseResourceCentroid() ||
-            await this.parseBBoxFromReferences() ||
-            this.parseBBoxFromRoughPlaceText();
+            await this.parseBBoxFromReferences();
+            // UNR: we will save this for later; we want records without geom to show up as unlocated deterministcally.
+            // || this.parseBBoxFromRoughPlaceText();
     }
 
     private parseResourceBBox(): BBox | null {

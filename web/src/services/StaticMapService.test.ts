@@ -134,7 +134,7 @@ describe('StaticMapService', () => {
         expect(blob).toBeDefined();
     });
 
-    it('uses rough Nevada place coordinates from the title when no geometry is present', async () => {
+    it.skip('uses rough Nevada place coordinates from the title when no geometry is present', async () => {
         const res = {
             id: '1',
             dct_title_s: 'Sanborn fire insurance map of Ely, Nevada'
@@ -147,7 +147,7 @@ describe('StaticMapService', () => {
         expect(blob).toBeDefined();
     });
 
-    it('recognizes Reese River and Austin as a rough Nevada extent', async () => {
+    it.skip('recognizes Reese River and Austin as a rough Nevada extent', async () => {
         const res = {
             id: '1',
             dct_title_s: 'Topographical map of the Reese River mines located in the vicinity of the town of Austin, Lander County, N.T.'
