@@ -348,8 +348,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onEdit, onSelect }) => {
                                 )}
                             </>
                         ) : (
-                            <DashboardResultsList resources={resources} thumbnails={thumbnails} mapUrls={mapUrls} onSelect={onSelect} onAddFilter={(f, v) => toggleFacet(f, v, 'include')} page={page} />
-                        )}
+                            <DashboardResultsList resources={resources} thumbnails={thumbnails} mapUrls={mapUrls} onSelect={onSelect} onEdit={onEdit} onAddFilter={(f, v) => toggleFacet(f, v, 'include')} page={page} />                        )}
                     </div>
                 )}
 
