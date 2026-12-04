@@ -5,7 +5,7 @@ import mvpWorkerUrl from "@duckdb/duckdb-wasm/dist/duckdb-browser-mvp.worker.js?
 import mvpWasmUrl from "@duckdb/duckdb-wasm/dist/duckdb-mvp.wasm?url";
 import type { AardvarkJson } from "../aardvark/model";
 import { ensureSchema, DISTRIBUTIONS_TABLE, IMAGE_SERVICE_TABLE, RESOURCES_MV_TABLE, RESOURCES_TABLE } from "./schema";
-import { REPEATABLE_STRING_FIELDS } from "../aardvark/model";
+import { REPEATABLE_STRING_FIELDS, SCALAR_FIELDS } from "../aardvark/model";
 import { backfillCentroidAndH3 } from "./backfill";
 import { safeJsonStringify } from "./json";
 import { PARQUET_ARTIFACTS, usingDefaultResourceStarter } from "../config/parquetArtifacts";
@@ -334,6 +334,7 @@ async function loadInitialDataFromParquet(
                     await conn.query(
                         `CREATE OR REPLACE TABLE ${RESOURCES_TABLE} AS SELECT * FROM read_parquet('${fileName}')`,
                     );
+                    await normalizeScalarColumnTypes(conn);
                     const countResult = await conn.query(`SELECT count(*) as c FROM ${RESOURCES_TABLE}`);
                     const count = Number(countResult.toArray()[0]?.c ?? 0);
                     loadedResources = count > 0;
@@ -364,6 +365,31 @@ async function loadInitialDataFromParquet(
     } catch (e) {
         console.warn("[Parquet bootstrap] Failed to load initial data from Parquet.", e);
         return false;
+    }
+}
+
+/**
+ * Published Parquet keeps whatever types DuckDB inferred when it was written: an all-null
+ * column becomes JSON and a boolean field becomes BOOLEAN. The rest of the app treats
+ * scalar fields as VARCHAR (e.g. trim(locn_geometry), "gbl_georeferenced_b" != ''), so
+ * cast any non-VARCHAR scalar column back to VARCHAR after loading.
+ */
+export async function normalizeScalarColumnTypes(conn: duckdb.AsyncDuckDBConnection): Promise<void> {
+    const info = await conn.query(`DESCRIBE ${RESOURCES_TABLE}`);
+    for (const row of info.toArray() as { column_name: string; column_type: string }[]) {
+        const col = String(row.column_name);
+        const type = String(row.column_type).toUpperCase();
+        if (!SCALAR_FIELDS.includes(col) || type === "VARCHAR") continue;
+        const quoted = `"${col.replace(/"/g, '""')}"`;
+        // JSON strings would otherwise keep their surrounding quotes when cast.
+        const using = type === "JSON"
+            ? `CASE WHEN json_type(${quoted}) = 'VARCHAR' THEN ${quoted}->>'$' ELSE CAST(${quoted} AS VARCHAR) END`
+            : `CAST(${quoted} AS VARCHAR)`;
+        try {
+            await conn.query(`ALTER TABLE ${RESOURCES_TABLE} ALTER COLUMN ${quoted} SET DATA TYPE VARCHAR USING ${using}`);
+        } catch (e) {
+            console.warn(`[Parquet bootstrap] Could not convert ${col} (${type}) to VARCHAR.`, e);
+        }
     }
 }
 
