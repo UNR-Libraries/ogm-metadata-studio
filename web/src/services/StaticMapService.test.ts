@@ -134,12 +134,12 @@ describe('StaticMapService', () => {
         expect(blob).toBeDefined();
     });
 
-    it.skip('uses rough Nevada place coordinates from the title when no geometry is present', async () => {
+    it('uses rough Nevada place coordinates from the title when no geometry is present', async () => {
         const res = {
             id: '1',
             dct_title_s: 'Sanborn fire insurance map of Ely, Nevada'
         } as Resource;
-        const svc = new StaticMapService(res);
+        const svc = new StaticMapService(res, { roughPlaceFallback: true });
         const blob = await svc.generate();
 
         expect(global.fetch).toHaveBeenCalled();
@@ -147,17 +147,26 @@ describe('StaticMapService', () => {
         expect(blob).toBeDefined();
     });
 
-    it.skip('recognizes Reese River and Austin as a rough Nevada extent', async () => {
+    it('recognizes Reese River and Austin as a rough Nevada extent', async () => {
         const res = {
             id: '1',
             dct_title_s: 'Topographical map of the Reese River mines located in the vicinity of the town of Austin, Lander County, N.T.'
         } as Resource;
-        const svc = new StaticMapService(res);
+        const svc = new StaticMapService(res, { roughPlaceFallback: true });
         const blob = await svc.generate();
 
         expect(global.fetch).toHaveBeenCalled();
         expect(mockContext.rect).toHaveBeenCalled();
         expect(blob).toBeDefined();
+    });
+
+    it('does not guess an extent from place names by default', async () => {
+        const res = {
+            id: '1',
+            dct_title_s: 'Sanborn fire insurance map of Ely, Nevada'
+        } as Resource;
+        const svc = new StaticMapService(res);
+        await expect(svc.generate()).resolves.toBeNull();
     });
 
     it('handles image load failure gracefully', async () => {

@@ -422,6 +422,28 @@ describe('DuckDB Queries', () => {
             expect(mockConn.query.mock.calls.some(([sql]) => String(sql).includes('DROP TABLE IF EXISTS global_hits_'))).toBe(true);
         });
 
+        it('counts only unlocated records for the virtual location facet', async () => {
+            mockConn.query.mockImplementation(async (sql: string) => {
+                if (String(sql).includes("THEN 'No location yet'") && String(sql).includes('GROUP BY 1')) {
+                    return { toArray: () => [{ val: 'No location yet', c: 534 }] };
+                }
+                if (String(sql).includes('count(*) as c')) return { toArray: () => [{ c: 0 }] };
+                return { toArray: () => [] };
+            });
+
+            try {
+                for (const q of ['', 'sanborn']) {
+                    const res = await queries.facetedSearch({ q, facets: [{ field: 'location' }] });
+                    expect(res.facets.location).toEqual([{ value: 'No location yet', count: 534 }]);
+                }
+                const facetSql = mockConn.query.mock.calls.map(([sql]) => String(sql)).filter((sql) => sql.includes('GROUP BY 1'));
+                expect(facetSql).toHaveLength(2);
+                expect(facetSql[1]).toContain('JOIN global_hits_');
+            } finally {
+                mockConn.query.mockReset();
+            }
+        });
+
         it('handles facet value sorting, facet query filters, inverted years, and query failures', async () => {
             mockConn.query
                 .mockResolvedValueOnce({ toArray: () => [{ val: 'Roads', c: 3 }] })
