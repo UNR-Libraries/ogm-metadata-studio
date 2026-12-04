@@ -53,11 +53,17 @@ interface BBox {
 
 export class StaticMapService {
     private resource: Resource;
+    private roughPlaceFallback: boolean;
 
-    constructor(resource: Resource) {
+    /**
+     * @param options.roughPlaceFallback Guess an extent from place names in the
+     *   record's text when it has no geometry. Off by default. Items without
+     *   geometry stay unlocated.
+     */
+    constructor(resource: Resource, options: { roughPlaceFallback?: boolean } = {}) {
         this.resource = resource;
+        this.roughPlaceFallback = options.roughPlaceFallback ?? false;
     }
-
     public async generate(width = 200, height = 200): Promise<Blob | null> {
         const bbox = await this.resolveBBox();
         if (!bbox) return null;
@@ -280,9 +286,8 @@ export class StaticMapService {
     private async resolveBBox(): Promise<BBox | null> {
         return this.parseResourceBBox() ||
             this.parseResourceCentroid() ||
-            await this.parseBBoxFromReferences();
-            // UNR: we will save this for later; we want records without geom to show up as unlocated deterministcally.
-            // || this.parseBBoxFromRoughPlaceText();
+            await this.parseBBoxFromReferences() ||
+            (this.roughPlaceFallback ? this.parseBBoxFromRoughPlaceText() : null);
     }
 
     private parseResourceBBox(): BBox | null {
