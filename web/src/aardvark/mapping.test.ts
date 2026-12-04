@@ -85,6 +85,15 @@ describe('Aardvark Mapping Logic', () => {
             expect(res.gbl_dateRange_drsim).toEqual(['[1912 TO 1912]']);
         });
 
+        it('keeps commas inside ordinary keyword values', () => {
+            const res = resourceFromRow({
+                id: 'comma-keywords',
+                dct_title_s: 'T',
+                dcat_keyword_sm: ['Wells, Fargo & Company', 'Verdi Lumber Company (Verdi, Nev.)'],
+            } as any, []);
+            expect(res.dcat_keyword_sm).toEqual(['Wells, Fargo & Company', 'Verdi Lumber Company (Verdi, Nev.)']);
+        });
+
         it('integrates distributions', () => {
             const row = { id: 'test-3', dct_title_s: 'With Dist' };
             const dists: Distribution[] = [

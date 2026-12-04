@@ -36,12 +36,11 @@ function normalizeRepeatableStringValue(field: string, value: unknown): string[]
     return [text];
   }
 
-  const unwrapped = text.startsWith("[") && text.endsWith("]")
-    ? text.slice(1, -1).trim()
-    : text;
+  const wasBracketed = text.startsWith("[") && text.endsWith("]");
+  const unwrapped = wasBracketed ? text.slice(1, -1).trim() : text;
 
   if (!unwrapped || unwrapped === "[]") return [];
-  if (!COMMA_SPLIT_REPEATABLE_FIELDS.has(field) || !unwrapped.includes(",")) {
+  if (!wasBracketed || !COMMA_SPLIT_REPEATABLE_FIELDS.has(field) || !unwrapped.includes(",")) {
     return [unwrapped];
   }
 
