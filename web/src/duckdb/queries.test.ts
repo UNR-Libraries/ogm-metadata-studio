@@ -331,6 +331,14 @@ describe('DuckDB Queries', () => {
             expect(omitted).toContain('Transportation');
         });
 
+        it('compiles the virtual Location facet into a geometry check', () => {
+            const { sql } = queries.compileFacetedWhere({
+                filters: { location: { any: ['No location yet'] } },
+            }, null, false);
+            expect(sql).toContain("THEN 'No location yet' ELSE 'Located' END) IN ('No location yet')");
+            expect(sql).not.toContain('"location"');
+        });
+
         it('normalizes arbitrary query rows and falls back on errors', async () => {
             mockConn.query
                 .mockResolvedValueOnce({

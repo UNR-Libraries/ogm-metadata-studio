@@ -24,6 +24,7 @@ interface DashboardProps {
 }
 
 const FACETS: FacetConfig[] = [
+    { field: "location", label: "Location", limit: 5 },
     { field: "dct_spatial_sm", label: "Place", limit: 5 },
     { field: "gbl_resourceClass_sm", label: "Resource Class", limit: 5 },
     { field: "gbl_resourceType_sm", label: "Resource Type", limit: 5 },
